@@ -23,7 +23,7 @@ class ExpenseIn(BaseModel):
 
 class ExpenseOut(BaseModel):
     id: int
-    amount_cents: int
+    amount: str
     category: Category
     spent_on: date
     note: str
@@ -32,7 +32,7 @@ class ExpenseOut(BaseModel):
     def from_domain(cls, expense: Expense) -> "ExpenseOut":
         return cls(
             id=expense.id,
-            amount_cents=expense.amount_cents,
+            amount=f"{expense.amount_cents // 100}.{expense.amount_cents % 100:02d}",
             category=expense.category,
             spent_on=expense.spent_on,
             note=expense.note,

@@ -15,7 +15,7 @@ another path. Migrations in `src/expense_tracker/storage/migrations/` run at sta
 
 ## API
 
-- `GET /api/expenses`: list, newest date first
+- `GET /api/expenses`: list, newest date first; `amount` is a decimal string with 2 places ("12.50"), same as in POST (storage is integer cents)
 - `POST /api/expenses`: `{"amount": "12.50", "category": "Food", "spent_on": "2026-11-20", "note": ""}`; 422 on bad input
 - `DELETE /api/expenses/{id}`: 204, or 404 if missing
 - `GET /api/categories`: Food, Transport, Housing, Fun, Other

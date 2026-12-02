@@ -52,7 +52,7 @@
       body.replaceChildren(...expenses.map((expense) => {
         const row = document.createElement("tr");
         row.append(cell(expense.spent_on), cell(expense.category), cell(expense.note),
-                   cell((expense.amount_cents / 100).toFixed(2), "amount"));
+                   cell(expense.amount, "amount"));
         const remove = document.createElement("button");
         remove.textContent = "Delete";
         remove.addEventListener("click", () => run(async () => {

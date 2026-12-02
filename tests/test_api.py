@@ -11,7 +11,7 @@ VALID: dict[str, Any] = {
 }
 
 
-def test_create_expense_should_store_amount_in_cents(client: TestClient) -> None:
+def test_create_expense_should_return_amount_as_decimal_string(client: TestClient) -> None:
     # Execute
     response = client.post("/api/expenses", json=VALID)
 
@@ -19,7 +19,7 @@ def test_create_expense_should_store_amount_in_cents(client: TestClient) -> None
     assert response.status_code == 201
     assert response.json() == {
         "id": 1,
-        "amount_cents": 1250,
+        "amount": "12.50",
         "category": "Food",
         "spent_on": "2026-11-20",
         "note": "Lunch",
@@ -36,6 +36,17 @@ def test_list_expenses_should_return_newest_date_first(client: TestClient) -> No
 
     # Assert
     assert [e["spent_on"] for e in response.json()] == ["2026-11-30", "2026-11-15", "2026-11-01"]
+
+
+def test_list_expenses_should_return_amount_as_decimal_string(client: TestClient) -> None:
+    # Setup
+    client.post("/api/expenses", json={**VALID, "amount": "7"})
+
+    # Execute
+    response = client.get("/api/expenses")
+
+    # Assert
+    assert [e["amount"] for e in response.json()] == ["7.00"]
 
 
 def test_delete_expense_should_remove_it(client: TestClient) -> None:
