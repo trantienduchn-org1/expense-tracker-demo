@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense tracker</title>
+  <style>
+    :root { --border: #e2e5e9; --muted: #6b7280; --accent: #2f5fd0; }
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem;
+           color: #1f2933; background: #f6f7f9; line-height: 1.4; }
+    h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+    form, .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    form { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .5rem;
+           margin-bottom: 1rem; }
+    input, select, button { font: inherit; padding: .4rem .6rem; border: 1px solid var(--border);
+                            border-radius: 6px; background: #fff; }
+    button { cursor: pointer; background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:hover { opacity: .9; }
+    td button { background: #fff; color: var(--muted); border-color: var(--border); padding: .2rem .5rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .5rem .4rem; border-bottom: 1px solid var(--border); }
+    th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    tbody tr:last-child td { border-bottom: none; }
+    td.amount { text-align: right; font-variant-numeric: tabular-nums; }
+    td:nth-child(3) { color: var(--muted); }
+    #error { color: #b00020; min-height: 1.2rem; }
+  </style>
+</head>
+<body>
+  <h1>Expense tracker</h1>
+  <form id="add-form">
+    <input id="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required>
+    <select id="category" required></select>
+    <input id="spent-on" type="date" required>
+    <input id="note" type="text" maxlength="200" placeholder="Note (optional)">
+    <button type="submit">Add expense</button>
+  </form>
+  <p id="error" role="alert"></p>
+  <div class="card">
+  <table>
+    <thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Amount</th><th></th></tr></thead>
+    <tbody id="expenses"></tbody>
+  </table>
+  </div>
+  <script>
+    const errorBox = document.getElementById("error");
+    const body = document.getElementById("expenses");
+
+    async function api(path, options) {
+      const response = await fetch(path, options);
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(typeof detail.detail === "string" ? detail.detail : "Request failed (" + response.status + ")");
+      }
+      return response.status === 204 ? null : response.json();
+    }
+
+    function cell(text, className) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      if (className) td.className = className;
+      return td;
+    }
+
+    function setToday() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      document.getElementById("spent-on").value =
+        now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+    }
+
+    async function refresh() {
+      const expenses = await api("/api/expenses");
+      body.replaceChildren(...expenses.map((expense) => {
+        const row = document.createElement("tr");
+        row.append(cell(expense.spent_on), cell(expense.category), cell(expense.note),
+                   cell(expense.amount, "amount"));
+        const remove = document.createElement("button");
+        remove.textContent = "Delete";
+        remove.addEventListener("click", () => run(async () => {
+          await api("/api/expenses/" + expense.id, { method: "DELETE" });
+        }));
+        const action = document.createElement("td");
+        action.append(remove);
+        row.append(action);
+        return row;
+      }));
+    }
+
+    async function run(action) {
+      errorBox.textContent = "";
+      try {
+        await action();
+        await refresh();
+      } catch (error) {
+        errorBox.textContent = error.message;
+      }
+    }
+
+    document.getElementById("add-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      run(async () => {
+        await api("/api/expenses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: document.getElementById("amount").value,
+            category: document.getElementById("category").value,
+            spent_on: document.getElementById("spent-on").value,
+            note: document.getElementById("note").value,
+          }),
+        });
+        event.target.reset();
+        setToday();
+      });
+    });
+
+    async function init() {
+      const categories = await api("/api/categories");
+      document.getElementById("category").append(...categories.map((name) => new Option(name, name)));
+      setToday();
+      await run(async () => {});
+    }
+    init();
+  </script>
+</body>
+</html>
