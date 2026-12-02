@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense tracker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .5rem; margin-bottom: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .4rem; border-bottom: 1px solid #ddd; }
+    td.amount { text-align: right; font-variant-numeric: tabular-nums; }
+    #error { color: #b00020; min-height: 1.2rem; }
+  </style>
+</head>
+<body>
+  <h1>Expense tracker</h1>
+  <form id="add-form">
+    <input id="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required>
+    <select id="category" required></select>
+    <input id="spent-on" type="date" required>
+    <input id="note" type="text" maxlength="200" placeholder="Note (optional)">
+    <button type="submit">Add expense</button>
+  </form>
+  <p id="error" role="alert"></p>
+  <table>
+    <thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Amount</th><th></th></tr></thead>
+    <tbody id="expenses"></tbody>
+  </table>
+  <script>
+    const errorBox = document.getElementById("error");
+    const body = document.getElementById("expenses");
+
+    async function api(path, options) {
+      const response = await fetch(path, options);
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(typeof detail.detail === "string" ? detail.detail : "Request failed (" + response.status + ")");
+      }
+      return response.status === 204 ? null : response.json();
+    }
+
+    function cell(text, className) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      if (className) td.className = className;
+      return td;
+    }
+
+    async function refresh() {
+      const expenses = await api("/api/expenses");
+      body.replaceChildren(...expenses.map((expense) => {
+        const row = document.createElement("tr");
+        row.append(cell(expense.spent_on), cell(expense.category), cell(expense.note),
+                   cell((expense.amount_cents / 100).toFixed(2), "amount"));
+        const remove = document.createElement("button");
+        remove.textContent = "Delete";
+        remove.addEventListener("click", () => run(async () => {
+          await api("/api/expenses/" + expense.id, { method: "DELETE" });
+        }));
+        const action = document.createElement("td");
+        action.append(remove);
+        row.append(action);
+        return row;
+      }));
+    }
+
+    async function run(action) {
+      errorBox.textContent = "";
+      try {
+        await action();
+        await refresh();
+      } catch (error) {
+        errorBox.textContent = error.message;
+      }
+    }
+
+    document.getElementById("add-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      run(async () => {
+        await api("/api/expenses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: document.getElementById("amount").value,
+            category: document.getElementById("category").value,
+            spent_on: document.getElementById("spent-on").value,
+            note: document.getElementById("note").value,
+          }),
+        });
+        event.target.reset();
+        document.getElementById("spent-on").valueAsDate = new Date();
+      });
+    });
+
+    async function init() {
+      const categories = await api("/api/categories");
+      document.getElementById("category").append(...categories.map((name) => new Option(name, name)));
+      document.getElementById("spent-on").valueAsDate = new Date();
+      await run(async () => {});
+    }
+    init();
+  </script>
+</body>
+</html>
