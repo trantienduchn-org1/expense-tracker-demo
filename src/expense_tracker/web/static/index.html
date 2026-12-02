@@ -31,6 +31,8 @@
     tbody tr:last-child td { border-bottom: none; }
     th.amount, td.amount { text-align: right; font-variant-numeric: tabular-nums; }
     .expenses-table td:nth-child(3) { color: var(--muted); }
+    label.field { display: flex; align-items: center; gap: .4rem; font-size: .9rem; color: var(--muted); }
+    label.field input { flex: 1; min-width: 0; color: #1f2933; }
     #error { color: #b00020; min-height: 1.2rem; }
   </style>
 </head>
@@ -42,6 +44,11 @@
     <input id="spent-on" type="date" required>
     <input id="note" type="text" maxlength="200" placeholder="Note (optional)">
     <button type="submit">Add expense</button>
+  </form>
+  <form id="export-form" novalidate>
+    <label class="field">Start <input id="export-start" type="date" aria-label="Export start date"></label>
+    <label class="field">End <input id="export-end" type="date" aria-label="Export end date"></label>
+    <button type="submit">Export CSV</button>
   </form>
   <p id="error" role="alert"></p>
   <section id="summary-section" class="card" aria-label="Monthly summary">
@@ -101,24 +108,24 @@
       return td;
     }
 
-    function localDateParts() {
-      const now = new Date();
+    function formatLocalDate(date) {
       const pad = (n) => String(n).padStart(2, "0");
-      return {
-        year: String(now.getFullYear()),
-        month: pad(now.getMonth() + 1),
-        day: pad(now.getDate()),
-      };
+      return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
     }
 
     function setToday() {
-      const { year, month, day } = localDateParts();
-      document.getElementById("spent-on").value = year + "-" + month + "-" + day;
+      document.getElementById("spent-on").value = formatLocalDate(new Date());
+    }
+
+    function setExportDefaults() {
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      document.getElementById("export-start").value = formatLocalDate(monthStart);
+      document.getElementById("export-end").value = formatLocalDate(now);
     }
 
     function setDefaultSummaryMonth() {
-      const { year, month } = localDateParts();
-      summaryMonth.value = year + "-" + month;
+      summaryMonth.value = formatLocalDate(new Date()).slice(0, 7);
     }
 
     function renderExpenses() {
@@ -200,12 +207,46 @@
     summaryMonth.addEventListener("change", () => run(refreshSummary));
     categoryFilter.addEventListener("change", renderExpenses);
 
+    document.getElementById("export-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errorBox.textContent = "";
+      const start = document.getElementById("export-start").value;
+      const end = document.getElementById("export-end").value;
+      if (!start || !end) {
+        errorBox.textContent = "Please select both start and end dates.";
+        return;
+      }
+      try {
+        const params = new URLSearchParams({ start, end });
+        const response = await fetch("/api/export.csv?" + params.toString());
+        if (!response.ok) {
+          const detail = await response.json().catch(() => ({}));
+          const message = typeof detail.detail === "string"
+            ? detail.detail
+            : "Export failed (" + response.status + ")";
+          throw new Error(message);
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "expenses-" + start + "-" + end + ".csv";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (error) {
+        errorBox.textContent = error.message;
+      }
+    });
+
     async function init() {
       await run(async () => {
         const categories = await api("/api/categories");
         document.getElementById("category").append(...categories.map((name) => new Option(name, name)));
         categoryFilter.append(...categories.map((name) => new Option(name, name)));
         setToday();
+        setExportDefaults();
         setDefaultSummaryMonth();
         await refreshAll();
       });
