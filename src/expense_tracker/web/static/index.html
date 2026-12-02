@@ -36,6 +36,11 @@
     <button type="submit">Add expense</button>
   </form>
   <p id="error" role="alert"></p>
+  <form id="export-form" action="/api/export.csv" method="get" aria-label="Export CSV">
+    <input id="export-start" name="start" type="date" aria-label="Start date" required>
+    <input id="export-end" name="end" type="date" aria-label="End date" required>
+    <button type="submit">Export CSV</button>
+  </form>
   <div class="card">
   <table>
     <thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Amount</th><th></th></tr></thead>
@@ -62,11 +67,20 @@
       return td;
     }
 
-    function setToday() {
-      const now = new Date();
+    function formatLocalDate(dateValue) {
       const pad = (n) => String(n).padStart(2, "0");
-      document.getElementById("spent-on").value =
-        now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+      return dateValue.getFullYear() + "-" + pad(dateValue.getMonth() + 1) + "-" + pad(dateValue.getDate());
+    }
+
+    function setToday() {
+      document.getElementById("spent-on").value = formatLocalDate(new Date());
+    }
+
+    function setDefaultExportRange() {
+      const now = new Date();
+      const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      document.getElementById("export-start").value = formatLocalDate(firstOfMonth);
+      document.getElementById("export-end").value = formatLocalDate(now);
     }
 
     async function refresh() {
@@ -115,10 +129,22 @@
       });
     });
 
+    document.getElementById("export-form").addEventListener("submit", (event) => {
+      const start = document.getElementById("export-start").value;
+      const end = document.getElementById("export-end").value;
+      if (start && end && start > end) {
+        event.preventDefault();
+        errorBox.textContent = "Start date must be on or before end date.";
+        return;
+      }
+      errorBox.textContent = "";
+    });
+
     async function init() {
       const categories = await api("/api/categories");
       document.getElementById("category").append(...categories.map((name) => new Option(name, name)));
       setToday();
+      setDefaultExportRange();
       await run(async () => {});
     }
     init();
