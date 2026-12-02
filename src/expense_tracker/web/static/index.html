@@ -47,6 +47,13 @@
       return td;
     }
 
+    function setToday() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      document.getElementById("spent-on").value =
+        now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+    }
+
     async function refresh() {
       const expenses = await api("/api/expenses");
       body.replaceChildren(...expenses.map((expense) => {
@@ -89,14 +96,14 @@
           }),
         });
         event.target.reset();
-        document.getElementById("spent-on").valueAsDate = new Date();
+        setToday();
       });
     });
 
     async function init() {
       const categories = await api("/api/categories");
       document.getElementById("category").append(...categories.map((name) => new Option(name, name)));
-      document.getElementById("spent-on").valueAsDate = new Date();
+      setToday();
       await run(async () => {});
     }
     init();
