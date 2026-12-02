@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 
 from expense_tracker.domain import Category, DomainError, ExpenseRepository
+from expense_tracker.web import export
 from expense_tracker.web.schemas import ExpenseIn, ExpenseOut
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -11,6 +12,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 def create_app(repository: ExpenseRepository) -> FastAPI:
     app = FastAPI(title="expense-tracker")
+    app.include_router(export.build_router(repository))
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
