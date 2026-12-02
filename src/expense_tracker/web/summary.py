@@ -24,7 +24,10 @@ def _parse_month(month: str) -> tuple[int, int]:
     match = MONTH_PATTERN.fullmatch(month)
     if match is None:
         raise HTTPException(status_code=422, detail="month must be in YYYY-MM format")
-    return int(match.group(1)), int(match.group(2))
+    year, month_num = int(match.group(1)), int(match.group(2))
+    if year < 1:
+        raise HTTPException(status_code=422, detail="month must be in YYYY-MM format")
+    return year, month_num
 
 
 def create_summary_router(repository: ExpenseRepository) -> APIRouter:

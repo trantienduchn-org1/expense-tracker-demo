@@ -77,7 +77,8 @@ def test_get_summary_should_separate_leap_year_february_from_march(
 
 
 @pytest.mark.parametrize(
-    "query", ["", "?month=2026-13", "?month=2026-00", "?month=2026-1", "?month=abc"]
+    "query",
+    ["", "?month=0000-01", "?month=2026-13", "?month=2026-00", "?month=2026-1", "?month=abc"],
 )
 def test_get_summary_should_return_422_when_month_missing_or_malformed(
     client: TestClient, query: str
