@@ -1,3 +1,5 @@
+import csv
+import io
 from typing import Any
 
 import pytest
@@ -115,3 +117,97 @@ def test_categories_should_list_fixed_set(client: TestClient) -> None:
 
     # Assert
     assert response.json() == ["Food", "Transport", "Housing", "Fun", "Other"]
+
+
+def test_export_csv_should_return_inclusive_range_oldest_first(client: TestClient) -> None:
+    # Setup
+    for day, amount in (("2026-12-01", "30.00"), ("2026-11-15", "20.00"), ("2026-11-01", "10.00")):
+        client.post("/api/expenses", json={**VALID, "spent_on": day, "amount": amount})
+
+    # Execute
+    response = client.get("/api/export.csv?start=2026-11-01&end=2026-11-15")
+
+    # Assert
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert (
+        response.headers["content-disposition"]
+        == 'attachment; filename="expenses-2026-11-01-2026-11-15.csv"'
+    )
+    rows = list(csv.reader(io.StringIO(response.text)))
+    assert rows == [
+        ["date", "category", "amount", "note"],
+        ["2026-11-01", "Food", "10.00", "Lunch"],
+        ["2026-11-15", "Food", "20.00", "Lunch"],
+    ]
+
+
+def test_export_csv_should_return_header_only_when_no_expenses_in_range(
+    client: TestClient,
+) -> None:
+    # Setup
+    client.post("/api/expenses", json={**VALID, "spent_on": "2026-10-01"})
+
+    # Execute
+    response = client.get("/api/export.csv?start=2026-11-01&end=2026-11-01")
+
+    # Assert
+    assert response.status_code == 200
+    rows = list(csv.reader(io.StringIO(response.text)))
+    assert rows == [["date", "category", "amount", "note"]]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "start=2026-11-16&end=2026-11-15",
+        "start=2026-11-01",
+        "end=2026-11-15",
+        "start=bad&end=2026-11-15",
+        "start=2026-11-01&end=20-11-2026",
+    ],
+)
+def test_export_csv_should_return_422_when_range_invalid(client: TestClient, query: str) -> None:
+    # Execute
+    response = client.get(f"/api/export.csv?{query}")
+
+    # Assert
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("raw_note", "expected_note"),
+    [
+        ("=SUM(A1)", "'=SUM(A1)"),
+        ("+1", "'+1"),
+        ("-5 refund", "'-5 refund"),
+        ("@x", "'@x"),
+        ("\tindented", "'\tindented"),
+        ("\rcarriage", "'\rcarriage"),
+        ("plain", "plain"),
+        ('a, "b"\nc', 'a, "b"\nc'),
+    ],
+)
+def test_export_csv_should_neutralize_formulas_and_round_trip_special_chars(
+    client: TestClient, raw_note: str, expected_note: str
+) -> None:
+    # Setup
+    client.post("/api/expenses", json={**VALID, "note": raw_note})
+
+    # Execute
+    response = client.get("/api/export.csv?start=2026-11-20&end=2026-11-20")
+
+    # Assert
+    assert response.status_code == 200
+    rows = list(csv.reader(io.StringIO(response.text)))
+    assert rows[1][3] == expected_note
+
+
+def test_index_should_include_export_csv_controls(client: TestClient) -> None:
+    # Execute
+    response = client.get("/")
+
+    # Assert
+    assert response.status_code == 200
+    assert 'action="/api/export.csv"' in response.text
+    assert "Export CSV" in response.text

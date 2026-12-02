@@ -4,6 +4,7 @@ from decimal import Decimal
 from pydantic import BaseModel, Field
 
 from expense_tracker.domain import MAX_NOTE_LENGTH, Category, Expense, NewExpense
+from expense_tracker.web.money import decimal_to_cents, format_cents
 
 
 class ExpenseIn(BaseModel):
@@ -14,7 +15,7 @@ class ExpenseIn(BaseModel):
 
     def to_domain(self) -> NewExpense:
         return NewExpense(
-            amount_cents=int(self.amount * 100),
+            amount_cents=decimal_to_cents(self.amount),
             category=self.category,
             spent_on=self.spent_on,
             note=self.note,
@@ -32,7 +33,7 @@ class ExpenseOut(BaseModel):
     def from_domain(cls, expense: Expense) -> "ExpenseOut":
         return cls(
             id=expense.id,
-            amount=f"{expense.amount_cents // 100}.{expense.amount_cents % 100:02d}",
+            amount=format_cents(expense.amount_cents),
             category=expense.category,
             spent_on=expense.spent_on,
             note=expense.note,
