@@ -10,8 +10,19 @@
            color: #1f2933; background: #f6f7f9; line-height: 1.4; }
     h1 { font-size: 1.5rem; margin: 0 0 1rem; }
     form, .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .card + .card { margin-top: 1rem; }
     form { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .5rem;
            margin-bottom: 1rem; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; gap: .75rem;
+                      margin-bottom: .75rem; flex-wrap: wrap; }
+    .section-header h2 { font-size: 1rem; margin: 0; }
+    .summary-controls { display: flex; align-items: center; gap: .75rem; }
+    .summary-total { font-variant-numeric: tabular-nums; font-weight: 600; }
+    .summary-categories { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .summary-pill { display: flex; justify-content: space-between; gap: .75rem; padding: .35rem .65rem;
+                    border: 1px solid var(--border); border-radius: 6px; font-size: .9rem;
+                    font-variant-numeric: tabular-nums; }
+    .summary-pill span:first-child { color: var(--muted); }
     input, select, button { font: inherit; padding: .4rem .6rem; border: 1px solid var(--border);
                             border-radius: 6px; background: #fff; }
     button { cursor: pointer; background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -41,7 +52,23 @@
     <input id="export-end" name="end" type="date" aria-label="End date" required>
     <button type="submit">Export CSV</button>
   </form>
+  <section id="summary-section" class="card">
+    <div class="section-header">
+      <h2>Monthly summary</h2>
+      <div class="summary-controls">
+        <input id="summary-month" type="month" aria-label="Summary month">
+        <span class="summary-total">Total: <span id="summary-total">0.00</span></span>
+      </div>
+    </div>
+    <div id="summary-categories" class="summary-categories"></div>
+  </section>
   <div class="card">
+    <div class="section-header">
+      <h2>Expenses</h2>
+      <select id="category-filter" aria-label="Filter by category">
+        <option value="">All</option>
+      </select>
+    </div>
   <table>
     <thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Amount</th><th></th></tr></thead>
     <tbody id="expenses"></tbody>
@@ -50,6 +77,11 @@
   <script>
     const errorBox = document.getElementById("error");
     const body = document.getElementById("expenses");
+    const summaryMonth = document.getElementById("summary-month");
+    const summaryTotal = document.getElementById("summary-total");
+    const summaryCategories = document.getElementById("summary-categories");
+    const categoryFilter = document.getElementById("category-filter");
+    let allExpenses = [];
 
     async function api(path, options) {
       const response = await fetch(path, options);
@@ -65,6 +97,10 @@
       td.textContent = text;
       if (className) td.className = className;
       return td;
+    }
+
+    function currentLocalMonth() {
+      return formatLocalDate(new Date()).slice(0, 7);
     }
 
     function formatLocalDate(dateValue) {
@@ -83,9 +119,12 @@
       document.getElementById("export-end").value = formatLocalDate(now);
     }
 
-    async function refresh() {
-      const expenses = await api("/api/expenses");
-      body.replaceChildren(...expenses.map((expense) => {
+    function renderExpenses() {
+      const selectedCategory = categoryFilter.value;
+      const visible = selectedCategory
+        ? allExpenses.filter((expense) => expense.category === selectedCategory)
+        : allExpenses;
+      body.replaceChildren(...visible.map((expense) => {
         const row = document.createElement("tr");
         row.append(cell(expense.spent_on), cell(expense.category), cell(expense.note),
                    cell(expense.amount, "amount"));
@@ -101,6 +140,28 @@
       }));
     }
 
+    async function loadSummary() {
+      if (!summaryMonth.value) return;
+      const summary = await api("/api/summary?month=" + encodeURIComponent(summaryMonth.value));
+      summaryTotal.textContent = summary.total;
+      summaryCategories.replaceChildren(...summary.categories.map((item) => {
+        const pill = document.createElement("div");
+        pill.className = "summary-pill";
+        const name = document.createElement("span");
+        name.textContent = item.category;
+        const amount = document.createElement("span");
+        amount.textContent = item.total;
+        pill.append(name, amount);
+        return pill;
+      }));
+    }
+
+    async function refresh() {
+      const [expenses] = await Promise.all([api("/api/expenses"), loadSummary()]);
+      allExpenses = expenses;
+      renderExpenses();
+    }
+
     async function run(action) {
       errorBox.textContent = "";
       try {
@@ -110,6 +171,15 @@
         errorBox.textContent = error.message;
       }
     }
+
+    summaryMonth.addEventListener("change", () => {
+      errorBox.textContent = "";
+      loadSummary().catch((error) => {
+        errorBox.textContent = error.message;
+      });
+    });
+
+    categoryFilter.addEventListener("change", renderExpenses);
 
     document.getElementById("add-form").addEventListener("submit", (event) => {
       event.preventDefault();
@@ -143,8 +213,10 @@
     async function init() {
       const categories = await api("/api/categories");
       document.getElementById("category").append(...categories.map((name) => new Option(name, name)));
+      categoryFilter.append(...categories.map((name) => new Option(name, name)));
       setToday();
       setDefaultExportRange();
+      summaryMonth.value = currentLocalMonth();
       await run(async () => {});
     }
     init();

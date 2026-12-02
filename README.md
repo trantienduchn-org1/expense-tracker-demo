@@ -20,6 +20,7 @@ another path. Migrations in `src/expense_tracker/storage/migrations/` run at sta
 - `DELETE /api/expenses/{id}`: 204, or 404 if missing
 - `GET /api/categories`: Food, Transport, Housing, Fun, Other
 - `GET /api/export.csv?start=...&end=...`: download expenses in `[start, end]` (`YYYY-MM-DD`) as CSV, oldest first; 422 on invalid range
+- `GET /api/summary?month=YYYY-MM`: monthly total and per-category totals for the given month (`422` if missing or malformed)
 
 ## Test and check
 

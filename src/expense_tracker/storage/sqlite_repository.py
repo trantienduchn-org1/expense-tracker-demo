@@ -1,3 +1,4 @@
+import calendar
 import sqlite3
 from datetime import date
 
@@ -51,6 +52,18 @@ class SqliteExpenseRepository(ExpenseRepository):
         with self._database.connect() as connection:
             cursor = connection.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
             return cursor.rowcount > 0
+
+    def totals_by_category_for_month(self, year: int, month: int) -> dict[Category, int]:
+        _, last_day = calendar.monthrange(year, month)
+        start = date(year, month, 1).isoformat()
+        end = date(year, month, last_day).isoformat()
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                "SELECT category, COALESCE(SUM(amount_cents), 0) AS total "
+                "FROM expenses WHERE spent_on BETWEEN ? AND ? GROUP BY category",
+                (start, end),
+            ).fetchall()
+        return {Category(row["category"]): int(row["total"]) for row in rows}
 
     @staticmethod
     def _to_expense(row: sqlite3.Row) -> Expense:

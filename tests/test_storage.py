@@ -68,3 +68,38 @@ def test_list_between_should_return_inclusive_range_oldest_first(database: Datab
     # Assert
     assert [e.note for e in expenses] == ["early", first_mid.note, second_mid.note]
     assert [e.id for e in expenses] == [1, first_mid.id, second_mid.id]
+
+
+def test_totals_by_category_for_month_should_aggregate_inclusive_month_boundaries(
+    database: Database,
+) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    repository.add(NewExpense(1000, Category.FOOD, date(2026, 11, 1)))
+    repository.add(NewExpense(550, Category.FOOD, date(2026, 11, 30)))
+    repository.add(NewExpense(300, Category.TRANSPORT, date(2026, 12, 1)))
+
+    # Execute
+    november = repository.totals_by_category_for_month(2026, 11)
+    january = repository.totals_by_category_for_month(2026, 1)
+
+    # Assert
+    assert november == {Category.FOOD: 1550}
+    assert january == {}
+
+
+def test_totals_by_category_for_month_should_handle_leap_year_february(
+    database: Database,
+) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    repository.add(NewExpense(1200, Category.HOUSING, date(2028, 2, 29)))
+    repository.add(NewExpense(400, Category.FUN, date(2028, 3, 1)))
+
+    # Execute
+    feb = repository.totals_by_category_for_month(2028, 2)
+    mar = repository.totals_by_category_for_month(2028, 3)
+
+    # Assert
+    assert feb == {Category.HOUSING: 1200}
+    assert mar == {Category.FUN: 400}
