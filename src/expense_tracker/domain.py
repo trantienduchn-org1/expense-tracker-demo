@@ -46,10 +46,6 @@ class ExpenseRepository(Protocol):
 
     def list_newest_first(self) -> list[Expense]: ...
 
-    def list_between(self, start: date, end: date) -> list[Expense]:
-        """Return expenses with spent_on in [start, end], oldest first."""
-        ...
-
     def delete(self, expense_id: int) -> bool:
         """Return False when no expense has this id."""
         ...

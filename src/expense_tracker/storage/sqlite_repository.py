@@ -37,16 +37,6 @@ class SqliteExpenseRepository(ExpenseRepository):
             ).fetchall()
         return [self._to_expense(row) for row in rows]
 
-    def list_between(self, start: date, end: date) -> list[Expense]:
-        with self._database.connect() as connection:
-            rows = connection.execute(
-                "SELECT id, amount_cents, category, spent_on, note FROM expenses "
-                "WHERE spent_on >= ? AND spent_on <= ? "
-                "ORDER BY spent_on ASC, id ASC",
-                (start.isoformat(), end.isoformat()),
-            ).fetchall()
-        return [self._to_expense(row) for row in rows]
-
     def delete(self, expense_id: int) -> bool:
         with self._database.connect() as connection:
             cursor = connection.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))

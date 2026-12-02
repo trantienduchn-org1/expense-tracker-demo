@@ -19,7 +19,6 @@ another path. Migrations in `src/expense_tracker/storage/migrations/` run at sta
 - `POST /api/expenses`: `{"amount": "12.50", "category": "Food", "spent_on": "2026-11-20", "note": ""}`; 422 on bad input
 - `DELETE /api/expenses/{id}`: 204, or 404 if missing
 - `GET /api/categories`: Food, Transport, Housing, Fun, Other
-- `GET /api/export.csv?start=...&end=...`: download expenses in `[start, end]` (`YYYY-MM-DD`) as CSV, oldest first; 422 on invalid range
 
 ## Test and check
 
