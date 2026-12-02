@@ -19,6 +19,7 @@ another path. Migrations in `src/expense_tracker/storage/migrations/` run at sta
 - `POST /api/expenses`: `{"amount": "12.50", "category": "Food", "spent_on": "2026-11-20", "note": ""}`; 422 on bad input
 - `DELETE /api/expenses/{id}`: 204, or 404 if missing
 - `GET /api/categories`: Food, Transport, Housing, Fun, Other
+- `GET /api/summary?month=YYYY-MM`: monthly spending total and per-category breakdown in enum order; 422 on missing or invalid month
 
 ## Test and check
 

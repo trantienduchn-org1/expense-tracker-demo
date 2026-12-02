@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 
 from expense_tracker.domain import Category, DomainError, ExpenseRepository
+from expense_tracker.web import summary
 from expense_tracker.web.schemas import ExpenseIn, ExpenseOut
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -37,5 +38,7 @@ def create_app(repository: ExpenseRepository) -> FastAPI:
         if not repository.delete(expense_id):
             raise HTTPException(status_code=404, detail=f"expense {expense_id} not found")
         return Response(status_code=204)
+
+    app.include_router(summary.build_router(repository))
 
     return app
