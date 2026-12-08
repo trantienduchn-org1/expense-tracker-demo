@@ -3,6 +3,10 @@
 A small expense tracker used to showcase taskmill agent runs. FastAPI, stdlib `sqlite3`, and
 one static HTML page with plain JS (no build step).
 
+## Requirements
+
+Python 3.12+ and [`uv`](https://docs.astral.sh/uv/) are required to run and test the project locally.
+
 ## Run
 
 ```sh
