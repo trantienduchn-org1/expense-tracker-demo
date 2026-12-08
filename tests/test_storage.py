@@ -232,3 +232,26 @@ def test_list_newest_first_should_break_amount_and_date_ties_by_id_desc(
 
     # Assert
     assert [expense.note for expense in expenses] == ["Second", "First"]
+
+
+@pytest.mark.parametrize("sort", [ExpenseSort.AMOUNT_DESC, ExpenseSort.AMOUNT_ASC])
+def test_list_newest_first_should_break_amount_ties_by_spent_on_desc(
+    database: Database, sort: ExpenseSort
+) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    for spent_on, note in (("2026-11-20", "Newer"), ("2026-11-10", "Older")):
+        repository.add(
+            NewExpense(
+                amount_cents=1500,
+                category=Category.FOOD,
+                spent_on=date.fromisoformat(spent_on),
+                note=note,
+            )
+        )
+
+    # Execute
+    expenses = repository.list_newest_first(sort=sort)
+
+    # Assert
+    assert [expense.note for expense in expenses] == ["Newer", "Older"]
