@@ -80,6 +80,15 @@
             <option value="All">All</option>
           </select>
         </label>
+        <label class="control-group" for="sort-order">
+          Sort by
+          <select id="sort-order">
+            <option value="date_desc" selected>Newest first</option>
+            <option value="date_asc">Oldest first</option>
+            <option value="amount_desc">Highest amount</option>
+            <option value="amount_asc">Lowest amount</option>
+          </select>
+        </label>
       </div>
     </div>
     <table class="expenses-table">
@@ -95,6 +104,7 @@
     const summaryCategories = document.getElementById("summary-categories");
     const categoryFilter = document.getElementById("category-filter");
     const noteSearch = document.getElementById("note-search");
+    const sortOrder = document.getElementById("sort-order");
     let allExpenses = [];
     let latestExpensesRequest = 0;
 
@@ -159,10 +169,13 @@
 
     async function refreshExpenses() {
       const requestId = ++latestExpensesRequest;
+      const params = new URLSearchParams();
       const rawQuery = noteSearch.value;
-      const path = rawQuery.trim()
-        ? "/api/expenses?q=" + encodeURIComponent(rawQuery)
-        : "/api/expenses";
+      if (rawQuery.trim()) {
+        params.set("q", rawQuery);
+      }
+      params.set("sort", sortOrder.value);
+      const path = "/api/expenses?" + params.toString();
       let expenses;
       try {
         expenses = await api(path);
@@ -230,6 +243,7 @@
     summaryMonth.addEventListener("change", () => run(refreshSummary));
     categoryFilter.addEventListener("change", renderExpenses);
     noteSearch.addEventListener("input", () => run(refreshExpenses));
+    sortOrder.addEventListener("change", () => run(refreshExpenses));
 
     document.getElementById("export-form").addEventListener("submit", async (event) => {
       event.preventDefault();

@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 
-from expense_tracker.domain import Category, DomainError, ExpenseRepository
+from expense_tracker.domain import Category, DomainError, ExpenseRepository, ExpenseSort
 from expense_tracker.web import export, summary
 from expense_tracker.web.schemas import ExpenseIn, ExpenseOut
 
@@ -23,8 +23,13 @@ def create_app(repository: ExpenseRepository) -> FastAPI:
         return [category.value for category in Category]
 
     @app.get("/api/expenses")
-    def list_expenses(q: str | None = None) -> list[ExpenseOut]:
-        return [ExpenseOut.from_domain(e) for e in repository.list_newest_first(note_query=q)]
+    def list_expenses(
+        q: str | None = None,
+        sort: ExpenseSort = ExpenseSort.DATE_DESC,
+    ) -> list[ExpenseOut]:
+        return [
+            ExpenseOut.from_domain(e) for e in repository.list_newest_first(note_query=q, sort=sort)
+        ]
 
     @app.post("/api/expenses", status_code=201)
     def create_expense(payload: ExpenseIn) -> ExpenseOut:

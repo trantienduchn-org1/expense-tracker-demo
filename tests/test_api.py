@@ -187,3 +187,81 @@ def test_list_expenses_should_return_all_newest_first_when_query_omitted_or_blan
     # Assert
     assert response.status_code == 200
     assert [e["note"] for e in response.json()] == ["Second", "First"]
+
+
+@pytest.mark.parametrize(
+    ("params", "expected_notes"),
+    [
+        ({}, ["B", "C", "A"]),
+        ({"sort": "date_desc"}, ["B", "C", "A"]),
+        ({"sort": "date_asc"}, ["A", "C", "B"]),
+        ({"sort": "amount_desc"}, ["A", "C", "B"]),
+        ({"sort": "amount_asc"}, ["B", "C", "A"]),
+    ],
+)
+def test_list_expenses_should_sort_by_requested_order(
+    client: TestClient, params: dict[str, str], expected_notes: list[str]
+) -> None:
+    # Setup
+    for amount, spent_on, note in (
+        ("25.00", "2026-11-10", "A"),
+        ("5.00", "2026-11-20", "B"),
+        ("12.50", "2026-11-15", "C"),
+    ):
+        client.post(
+            "/api/expenses",
+            json={**VALID, "amount": amount, "spent_on": spent_on, "note": note},
+        )
+
+    # Execute
+    response = client.get("/api/expenses", params=params)
+
+    # Assert
+    assert response.status_code == 200
+    assert [e["note"] for e in response.json()] == expected_notes
+
+
+@pytest.mark.parametrize(
+    ("sort", "expected_notes"),
+    [
+        ("amount_desc", ["Coffee beans", "Iced coffee"]),
+        ("amount_asc", ["Iced coffee", "Coffee beans"]),
+        ("date_asc", ["Coffee beans", "Iced coffee"]),
+    ],
+)
+def test_list_expenses_should_combine_note_query_and_sort(
+    client: TestClient, sort: str, expected_notes: list[str]
+) -> None:
+    # Setup
+    for spent_on, amount, note in (
+        ("2026-11-05", "18.00", "Coffee beans"),
+        ("2026-11-20", "4.50", "Iced coffee"),
+        ("2026-11-25", "99.00", "Rent"),
+    ):
+        client.post(
+            "/api/expenses",
+            json={**VALID, "spent_on": spent_on, "amount": amount, "note": note},
+        )
+
+    # Execute
+    response = client.get("/api/expenses", params={"q": "coffee", "sort": sort})
+
+    # Assert
+    assert response.status_code == 200
+    assert [e["note"] for e in response.json()] == expected_notes
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/api/expenses?sort=invalid",
+        "/api/expenses?sort=",
+        "/api/expenses?sort=DATE_DESC",
+    ],
+)
+def test_list_expenses_should_return_422_when_sort_invalid(client: TestClient, url: str) -> None:
+    # Execute
+    response = client.get(url)
+
+    # Assert
+    assert response.status_code == 422
