@@ -115,3 +115,75 @@ def test_categories_should_list_fixed_set(client: TestClient) -> None:
 
     # Assert
     assert response.json() == ["Food", "Transport", "Housing", "Fun", "Other"]
+
+
+@pytest.mark.parametrize("query", ["coffee", "COFFEE"])
+def test_list_expenses_should_filter_by_case_insensitive_note_substring(
+    client: TestClient, query: str
+) -> None:
+    # Setup
+    client.post("/api/expenses", json={**VALID, "spent_on": "2026-11-05", "note": "Iced coffee"})
+    client.post("/api/expenses", json={**VALID, "spent_on": "2026-11-20", "note": "Coffee shop"})
+    client.post("/api/expenses", json={**VALID, "spent_on": "2026-11-25", "note": "Groceries"})
+
+    # Execute
+    response = client.get("/api/expenses", params={"q": query})
+
+    # Assert
+    assert response.status_code == 200
+    assert [e["note"] for e in response.json()] == ["Coffee shop", "Iced coffee"]
+
+
+def test_list_expenses_should_return_empty_list_when_note_query_has_no_match(
+    client: TestClient,
+) -> None:
+    # Setup
+    client.post("/api/expenses", json={**VALID, "note": "Groceries"})
+
+    # Execute
+    response = client.get("/api/expenses", params={"q": "nonexistent"})
+
+    # Assert
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_notes"),
+    [
+        ("%", ["50% off lunch"]),
+        ("_", ["taxi_ride"]),
+        ("\\", ["a\\b"]),
+    ],
+)
+def test_list_expenses_should_match_special_characters_literally(
+    client: TestClient, query: str, expected_notes: list[str]
+) -> None:
+    # Setup
+    client.post("/api/expenses", json={**VALID, "note": "50% off lunch"})
+    client.post("/api/expenses", json={**VALID, "note": "taxi_ride"})
+    client.post("/api/expenses", json={**VALID, "note": "a\\b"})
+    client.post("/api/expenses", json={**VALID, "note": "plain note"})
+
+    # Execute
+    response = client.get("/api/expenses", params={"q": query})
+
+    # Assert
+    assert response.status_code == 200
+    assert [e["note"] for e in response.json()] == expected_notes
+
+
+@pytest.mark.parametrize("url", ["/api/expenses", "/api/expenses?q=", "/api/expenses?q=%20%20"])
+def test_list_expenses_should_return_all_newest_first_when_query_omitted_or_blank(
+    client: TestClient, url: str
+) -> None:
+    # Setup
+    client.post("/api/expenses", json={**VALID, "spent_on": "2026-11-01", "note": "First"})
+    client.post("/api/expenses", json={**VALID, "spent_on": "2026-11-15", "note": "Second"})
+
+    # Execute
+    response = client.get(url)
+
+    # Assert
+    assert response.status_code == 200
+    assert [e["note"] for e in response.json()] == ["Second", "First"]

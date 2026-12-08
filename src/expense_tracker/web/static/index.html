@@ -16,6 +16,7 @@
     .card { margin-bottom: 1rem; }
     .card-header { display: flex; justify-content: space-between; align-items: center; gap: .75rem;
                    margin-bottom: .75rem; flex-wrap: wrap; }
+    .header-controls { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
     .control-group { display: flex; align-items: center; gap: .4rem; font-size: .9rem; color: var(--muted); }
     .summary-total { display: flex; justify-content: space-between; align-items: baseline;
                      padding: .5rem .4rem; border-bottom: 1px solid var(--border); font-size: 1rem; }
@@ -71,12 +72,15 @@
   <section id="expenses-section" class="card" aria-label="Expenses">
     <div class="card-header">
       <h2>Expenses</h2>
-      <label class="control-group" for="category-filter">
-        Category
-        <select id="category-filter">
-          <option value="All">All</option>
-        </select>
-      </label>
+      <div class="header-controls">
+        <input id="note-search" type="search" placeholder="Search notes..." aria-label="Search notes">
+        <label class="control-group" for="category-filter">
+          Category
+          <select id="category-filter">
+            <option value="All">All</option>
+          </select>
+        </label>
+      </div>
     </div>
     <table class="expenses-table">
       <thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="amount">Amount</th><th></th></tr></thead>
@@ -90,7 +94,9 @@
     const summaryTotal = document.getElementById("summary-total");
     const summaryCategories = document.getElementById("summary-categories");
     const categoryFilter = document.getElementById("category-filter");
+    const noteSearch = document.getElementById("note-search");
     let allExpenses = [];
+    let latestExpensesRequest = 0;
 
     async function api(path, options) {
       const response = await fetch(path, options);
@@ -152,7 +158,24 @@
     }
 
     async function refreshExpenses() {
-      allExpenses = await api("/api/expenses");
+      const requestId = ++latestExpensesRequest;
+      const rawQuery = noteSearch.value;
+      const path = rawQuery.trim()
+        ? "/api/expenses?q=" + encodeURIComponent(rawQuery)
+        : "/api/expenses";
+      let expenses;
+      try {
+        expenses = await api(path);
+      } catch (error) {
+        if (requestId !== latestExpensesRequest) {
+          return;
+        }
+        throw error;
+      }
+      if (requestId !== latestExpensesRequest) {
+        return;
+      }
+      allExpenses = expenses;
       renderExpenses();
     }
 
@@ -206,6 +229,7 @@
 
     summaryMonth.addEventListener("change", () => run(refreshSummary));
     categoryFilter.addEventListener("change", renderExpenses);
+    noteSearch.addEventListener("input", () => run(refreshExpenses));
 
     document.getElementById("export-form").addEventListener("submit", async (event) => {
       event.preventDefault();

@@ -29,12 +29,15 @@ class SqliteExpenseRepository(ExpenseRepository):
                 expense.note,
             )
 
-    def list_newest_first(self) -> list[Expense]:
+    def list_newest_first(self, note_query: str | None = None) -> list[Expense]:
+        query = "SELECT id, amount_cents, category, spent_on, note FROM expenses "
+        params: tuple[str, ...] = ()
+        if note_query is not None and note_query.strip():
+            query += "WHERE instr(lower(note), lower(?)) > 0 "
+            params = (note_query,)
+        query += "ORDER BY spent_on DESC, id DESC"
         with self._database.connect() as connection:
-            rows = connection.execute(
-                "SELECT id, amount_cents, category, spent_on, note FROM expenses "
-                "ORDER BY spent_on DESC, id DESC"
-            ).fetchall()
+            rows = connection.execute(query, params).fetchall()
         return [self._to_expense(row) for row in rows]
 
     def delete(self, expense_id: int) -> bool:

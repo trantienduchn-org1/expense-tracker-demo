@@ -23,8 +23,8 @@ def create_app(repository: ExpenseRepository) -> FastAPI:
         return [category.value for category in Category]
 
     @app.get("/api/expenses")
-    def list_expenses() -> list[ExpenseOut]:
-        return [ExpenseOut.from_domain(e) for e in repository.list_newest_first()]
+    def list_expenses(q: str | None = None) -> list[ExpenseOut]:
+        return [ExpenseOut.from_domain(e) for e in repository.list_newest_first(note_query=q)]
 
     @app.post("/api/expenses", status_code=201)
     def create_expense(payload: ExpenseIn) -> ExpenseOut:

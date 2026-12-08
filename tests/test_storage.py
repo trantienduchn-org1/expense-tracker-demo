@@ -1,6 +1,10 @@
 import sqlite3
+from datetime import date
 from pathlib import Path
 
+import pytest
+
+from expense_tracker.domain import Category, NewExpense
 from expense_tracker.seed import Seeder
 from expense_tracker.storage.database import Database
 from expense_tracker.storage.sqlite_repository import SqliteExpenseRepository
@@ -50,3 +54,79 @@ def test_seed_should_insert_sample_expenses_once(database: Database) -> None:
     # Assert
     assert (first, second) == (20, 0)
     assert len(repository.list_newest_first()) == 20
+
+
+def _seed_note_search_expenses(repository: SqliteExpenseRepository) -> None:
+    samples = [
+        ("2026-11-10", "Morning Coffee"),
+        ("2026-11-15", "coffee beans"),
+        ("2026-11-12", "100% juice"),
+        ("2026-11-14", "bus_pass"),
+        ("2026-11-11", "a\\b"),
+        ("2026-11-20", "Rent"),
+    ]
+    for spent_on, note in samples:
+        repository.add(
+            NewExpense(
+                amount_cents=500,
+                category=Category.FOOD,
+                spent_on=date.fromisoformat(spent_on),
+                note=note,
+            )
+        )
+
+
+def test_list_newest_first_should_match_case_insensitive_substring(database: Database) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    _seed_note_search_expenses(repository)
+
+    # Execute
+    matches = repository.list_newest_first(note_query="COFFEE")
+
+    # Assert
+    assert [expense.note for expense in matches] == ["coffee beans", "Morning Coffee"]
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_notes"),
+    [
+        ("%", ["100% juice"]),
+        ("_", ["bus_pass"]),
+        ("\\", ["a\\b"]),
+    ],
+)
+def test_list_newest_first_should_treat_sql_wildcards_as_literals(
+    database: Database, query: str, expected_notes: list[str]
+) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    _seed_note_search_expenses(repository)
+
+    # Execute
+    matches = repository.list_newest_first(note_query=query)
+
+    # Assert
+    assert [expense.note for expense in matches] == expected_notes
+
+
+@pytest.mark.parametrize("query", [None, "", "   "])
+def test_list_newest_first_should_return_all_when_query_blank(
+    database: Database, query: str | None
+) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    _seed_note_search_expenses(repository)
+
+    # Execute
+    matches = repository.list_newest_first(note_query=query)
+
+    # Assert
+    assert [expense.note for expense in matches] == [
+        "Rent",
+        "coffee beans",
+        "bus_pass",
+        "100% juice",
+        "a\\b",
+        "Morning Coffee",
+    ]
