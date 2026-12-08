@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from expense_tracker.domain import Category, NewExpense
+from expense_tracker.domain import Category, ExpenseSort, NewExpense
 from expense_tracker.seed import Seeder
 from expense_tracker.storage.database import Database
 from expense_tracker.storage.sqlite_repository import SqliteExpenseRepository
@@ -130,3 +130,128 @@ def test_list_newest_first_should_return_all_when_query_blank(
         "a\\b",
         "Morning Coffee",
     ]
+
+
+def _seed_sort_expenses(repository: SqliteExpenseRepository) -> None:
+    samples = [
+        ("2026-11-10", 2500, "Coffee beans"),
+        ("2026-11-20", 500, "Morning coffee"),
+        ("2026-11-15", 2500, "Dinner"),
+        ("2026-11-15", 1200, "Coffee mug"),
+    ]
+    for spent_on, amount_cents, note in samples:
+        repository.add(
+            NewExpense(
+                amount_cents=amount_cents,
+                category=Category.FOOD,
+                spent_on=date.fromisoformat(spent_on),
+                note=note,
+            )
+        )
+
+
+def test_list_newest_first_should_default_to_date_desc(database: Database) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    _seed_sort_expenses(repository)
+
+    # Execute
+    expenses = repository.list_newest_first()
+
+    # Assert
+    assert [expense.note for expense in expenses] == [
+        "Morning coffee",
+        "Coffee mug",
+        "Dinner",
+        "Coffee beans",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("sort", "expected_notes"),
+    [
+        (ExpenseSort.DATE_DESC, ["Morning coffee", "Coffee mug", "Dinner", "Coffee beans"]),
+        (ExpenseSort.DATE_ASC, ["Coffee beans", "Dinner", "Coffee mug", "Morning coffee"]),
+        (ExpenseSort.AMOUNT_DESC, ["Dinner", "Coffee beans", "Coffee mug", "Morning coffee"]),
+        (ExpenseSort.AMOUNT_ASC, ["Morning coffee", "Coffee mug", "Dinner", "Coffee beans"]),
+    ],
+)
+def test_list_newest_first_should_order_by_sort_option(
+    database: Database, sort: ExpenseSort, expected_notes: list[str]
+) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    _seed_sort_expenses(repository)
+
+    # Execute
+    expenses = repository.list_newest_first(sort=sort)
+
+    # Assert
+    assert [expense.note for expense in expenses] == expected_notes
+
+
+@pytest.mark.parametrize(
+    ("sort", "expected_notes"),
+    [
+        (ExpenseSort.AMOUNT_ASC, ["Morning coffee", "Coffee mug", "Coffee beans"]),
+        (ExpenseSort.AMOUNT_DESC, ["Coffee beans", "Coffee mug", "Morning coffee"]),
+    ],
+)
+def test_list_newest_first_should_compose_note_query_and_sort(
+    database: Database, sort: ExpenseSort, expected_notes: list[str]
+) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    _seed_sort_expenses(repository)
+
+    # Execute
+    expenses = repository.list_newest_first(note_query="coffee", sort=sort)
+
+    # Assert
+    assert [expense.note for expense in expenses] == expected_notes
+
+
+@pytest.mark.parametrize("sort", [ExpenseSort.AMOUNT_DESC, ExpenseSort.AMOUNT_ASC])
+def test_list_newest_first_should_break_amount_and_date_ties_by_id_desc(
+    database: Database, sort: ExpenseSort
+) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    for note in ("First", "Second"):
+        repository.add(
+            NewExpense(
+                amount_cents=1500,
+                category=Category.FOOD,
+                spent_on=date(2026, 11, 15),
+                note=note,
+            )
+        )
+
+    # Execute
+    expenses = repository.list_newest_first(sort=sort)
+
+    # Assert
+    assert [expense.note for expense in expenses] == ["Second", "First"]
+
+
+@pytest.mark.parametrize("sort", [ExpenseSort.AMOUNT_DESC, ExpenseSort.AMOUNT_ASC])
+def test_list_newest_first_should_break_amount_ties_by_spent_on_desc(
+    database: Database, sort: ExpenseSort
+) -> None:
+    # Setup
+    repository = SqliteExpenseRepository(database)
+    for spent_on, note in (("2026-11-20", "Newer"), ("2026-11-10", "Older")):
+        repository.add(
+            NewExpense(
+                amount_cents=1500,
+                category=Category.FOOD,
+                spent_on=date.fromisoformat(spent_on),
+                note=note,
+            )
+        )
+
+    # Execute
+    expenses = repository.list_newest_first(sort=sort)
+
+    # Assert
+    assert [expense.note for expense in expenses] == ["Newer", "Older"]

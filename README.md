@@ -19,7 +19,7 @@ another path. Migrations in `src/expense_tracker/storage/migrations/` run at sta
 
 ## API
 
-- `GET /api/expenses` (optional `?q=...`): list, newest date first, optionally filtered by case-insensitive literal substring match on `note`; `amount` is a decimal string with 2 places ("12.50"), same as in POST (storage is integer cents)
+- `GET /api/expenses` (optional `?q=...&sort=...`): list expenses optionally filtered by case-insensitive literal substring match on `note` and sorted by `sort` (`date_desc`, `date_asc`, `amount_desc`, `amount_asc`; default `date_desc`; 422 on invalid values); `amount` is a decimal string with 2 places ("12.50"), same as in POST (storage is integer cents)
 - `GET /api/export.csv?start=YYYY-MM-DD&end=YYYY-MM-DD`: download inclusive date-range expenses as CSV (oldest first, decimal amounts, formula-safe notes); 422 on bad dates or `start > end`
 - `POST /api/expenses`: `{"amount": "12.50", "category": "Food", "spent_on": "2026-11-20", "note": ""}`; 422 on bad input
 - `DELETE /api/expenses/{id}`: 204, or 404 if missing

@@ -1,8 +1,15 @@
 import sqlite3
 from datetime import date
 
-from expense_tracker.domain import Category, Expense, ExpenseRepository, NewExpense
+from expense_tracker.domain import Category, Expense, ExpenseRepository, ExpenseSort, NewExpense
 from expense_tracker.storage.database import Database
+
+_ORDER_BY_CLAUSES: dict[ExpenseSort, str] = {
+    ExpenseSort.DATE_DESC: "ORDER BY spent_on DESC, id DESC",
+    ExpenseSort.DATE_ASC: "ORDER BY spent_on ASC, id ASC",
+    ExpenseSort.AMOUNT_DESC: "ORDER BY amount_cents DESC, spent_on DESC, id DESC",
+    ExpenseSort.AMOUNT_ASC: "ORDER BY amount_cents ASC, spent_on DESC, id DESC",
+}
 
 
 class SqliteExpenseRepository(ExpenseRepository):
@@ -29,13 +36,17 @@ class SqliteExpenseRepository(ExpenseRepository):
                 expense.note,
             )
 
-    def list_newest_first(self, note_query: str | None = None) -> list[Expense]:
+    def list_newest_first(
+        self,
+        note_query: str | None = None,
+        sort: ExpenseSort = ExpenseSort.DATE_DESC,
+    ) -> list[Expense]:
         query = "SELECT id, amount_cents, category, spent_on, note FROM expenses "
         params: tuple[str, ...] = ()
         if note_query is not None and note_query.strip():
             query += "WHERE instr(lower(note), lower(?)) > 0 "
             params = (note_query,)
-        query += "ORDER BY spent_on DESC, id DESC"
+        query += _ORDER_BY_CLAUSES[sort]
         with self._database.connect() as connection:
             rows = connection.execute(query, params).fetchall()
         return [self._to_expense(row) for row in rows]
